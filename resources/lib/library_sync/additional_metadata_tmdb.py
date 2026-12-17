@@ -24,11 +24,14 @@ logger = logging.getLogger('PLEX.metadata_movies')
 PREFER_KODI_COLLECTION_ART = utils.settings('PreferKodiCollectionArt') == 'false'
 
 TMDB_SETTINGS = xbmcaddon.Addon(id='metadata.themoviedb.org.python')
-TMDB_MOVIESCRAPER_API = inspect.signature(tmdb.TMDBMovieScraper).parameters
-if len(TMDB_MOVIESCRAPER_API) not in (4, 5):
+TMDB_MOVIESCRAPER_API = inspect.signature(tmdb.TMDBMovieScraper)
+try:
+    TMDB_POSITIONAL_ARGS = {3: 3, 4: 3, 5: 4}[len(TMDB_MOVIESCRAPER_API.parameters)]
+    TMDB_MOVIESCRAPER_API.bind(*([None] * TMDB_POSITIONAL_ARGS))
+except (KeyError, TypeError) as error:
     logger.error('tmdb.TMDBMovieScraper api changed to this: %s',
-                 inspect.signature(tmdb.TMDBMovieScraper).parameters)
-    raise RuntimeError('tmdb.TMDBMovieScraper api changed')
+                 TMDB_MOVIESCRAPER_API.parameters)
+    raise RuntimeError('tmdb.TMDBMovieScraper api changed') from error
 
 TMDB_SUPPORTED_IDS = ('tmdb', 'imdb')
 
@@ -41,7 +44,7 @@ def number_of_function_args(func):
 def get_tmdb_scraper(settings):
     language = settings.getSettingString('language')
     certcountry = settings.getSettingString('tmdbcertcountry')
-    if len(TMDB_MOVIESCRAPER_API) == 5:
+    if TMDB_POSITIONAL_ARGS == 4:
         search_language = settings.getSettingString('searchlanguage')
         return tmdb.TMDBMovieScraper(settings, language, certcountry, search_language)
     else:
