@@ -152,9 +152,15 @@ def convert_pkc_to_listitem(pkc_listitem):
     if data['info']:
         listitem.setInfo(**data['info'])
     for stream in data['stream_info']:
-        # Kodi documentation up to date? CAREFUL as type= seems to be cType=
-        # and values= seems to be dictionary=
-        listitem.addStreamInfo(**stream)
+        values = stream['dictionary']
+        if isinstance(values, list):
+            # Kodi accepts one dictionary per call, while the handoff can
+            # carry a list of tracks or an empty list for an absent stream.
+            for track in values:
+                if isinstance(track, dict):
+                    listitem.addStreamInfo(cType=stream['cType'], dictionary=track)
+        else:
+            listitem.addStreamInfo(**stream)
     if data['art']:
         listitem.setArt(data['art'])
     for key, value in data['property'].items():
@@ -175,7 +181,7 @@ class PKCListItem(object):
     """
     def __init__(self, label=None, label2=None, path=None, offscreen=True):
         self.data = {
-            'stream_info': [],  # (type, values: dict { label: value })
+            'stream_info': [],  # stream type and one or more track dictionaries
             'art': {},  # dict
             'info': {},  # type: infoLabel (dict { label: value })
             'label': label,  # string
@@ -210,7 +216,7 @@ class PKCListItem(object):
         """
         Add a stream with details.
         type : string - type of stream(video/audio/subtitle).
-        values : dictionary - pairs of { label: value }.
+        values : dictionary of { label: value }, or a list of track dictionaries.
 
         - Video Values:
             - codec : string (h264)
